@@ -10,7 +10,10 @@
 # The binaries go into /usr/local/bin, system-wide like the node services the
 # launcher manages; when that directory needs root, sudo asks for your password
 # once and every step that writes there, the launcher's included, runs under
-# it. Without sudo the install falls back to ~/.local/bin.
+# it. Without sudo the install falls back to ~/.local/bin, which serves the
+# `grid` CLI and a node run as yourself; a node paired as a system service
+# needs the system-wide install, because root runs the launcher's agent and
+# only runs programs that root alone can change.
 #
 # Usage:
 #   curl -sSf https://raw.githubusercontent.com/X-Big-Tech/the-grid-releases/main/install.sh | sh
@@ -277,7 +280,11 @@ can_write() {
 # silently falls back: the user asked for that exact directory.
 prepare_install_dir() {
     SUDO=""
+    USER_INSTALL=""
     if mkdir -p "$INSTALL_DIR" 2> /dev/null && can_write "$INSTALL_DIR"; then
+        # A directory this account can write without being root is not one
+        # root alone can change.
+        [ "$(id -u)" = 0 ] || USER_INSTALL=1
         return 0
     fi
 
@@ -295,6 +302,7 @@ prepare_install_dir() {
 
     warn "Cannot write to ${INSTALL_DIR} without sudo; installing into ${FALLBACK_INSTALL_DIR} instead."
     INSTALL_DIR="$FALLBACK_INSTALL_DIR"
+    USER_INSTALL=1
     mkdir -p "$INSTALL_DIR" || fail "Failed to create ${INSTALL_DIR}"
 }
 
@@ -431,10 +439,28 @@ main() {
     info ""
     info "Next:"
     info "  grid onboard        set up and start a node, step by step"
-    info "  grid-launcher pair  pair this machine with your account from the website"
-    info ""
-    info "To run a node as a system service:"
-    info "  sudo ${INSTALL_DIR}/grid-launcher service install --config <node.json>"
+    if [ -n "$USER_INSTALL" ] && [ "$OS" = "linux" ]; then
+        info ""
+        warn "This copy is in your own ${INSTALL_DIR}. Pairing a node with your account"
+        warn "(grid-launcher pair) installs a service that runs as root, which only runs"
+        warn "programs root alone can change. To pair, run this installer again where sudo"
+        warn "is available: it installs into ${DEFAULT_INSTALL_DIR}."
+    else
+        info "  grid-launcher pair  pair this machine with your account from the website"
+        info ""
+        info "To run a node as a system service:"
+        info "  sudo ${INSTALL_DIR}/grid-launcher service install --config <node.json>"
+    fi
+    if [ -n "$USER_INSTALL" ] && [ "$OS" = "macos" ]; then
+        # Homebrew installed in /usr/local gives /usr/local/bin to the
+        # administrator's account, which this installer then writes without
+        # sudo.
+        info ""
+        warn "This copy is in ${INSTALL_DIR}, which your account can change. Pairing a node"
+        warn "as a system service (grid-launcher pair --system) installs a service that runs"
+        warn "as root, which only runs programs root alone can change. For that, run this"
+        warn "installer again with --prefix /opt/grid/bin: sudo creates that folder as root's."
+    fi
     info ""
     info "Support: bryan@xbigtech.com"
 }
