@@ -19,7 +19,8 @@ The script downloads `grid-launcher` for your system, checks it against the rele
 `SHA256SUMS`, and installs it into `/usr/local/bin`; `grid-launcher install` then fetches and
 checks `grid-node` and `grid` from the same release. When `/usr/local/bin` needs root, sudo asks
 for your password once. Without sudo it installs into `~/.local/bin` and adds that directory to
-your shell profile. Options: `--prefix <dir>`, `--no-modify-path`. Read it first:
+your shell profile; that is enough for the `grid` CLI, but pairing a Linux node needs the
+system-wide install. Options: `--prefix <dir>`, `--no-modify-path`. Read it first:
 [install.sh](install.sh).
 
 ### Windows 10 and 11
@@ -116,9 +117,10 @@ shasum -a 256 grid-launcher-<version>-macos-arm64.tar.gz   # macOS: compare with
 | `grid-launcher network list` / `network add` / `network use` | The networks this machine pairs through. |
 | `grid-launcher agent install` | The background agent that applies configuration the node's owners publish and rolls out signed upgrades. |
 
-On Linux, commands that install a system service run under sudo. Name the launcher by its path
-there if it is in `~/.local/bin`, which sudo's `PATH` leaves out:
-`sudo "$(command -v grid-launcher)" …`.
+On Linux, commands that install a system service run under sudo. `pair` and `agent install` also
+set up the launcher's own agent, which runs as root, so they need the launcher in a directory only
+root can change: `/usr/local/bin`, where the install script puts it when sudo is available. They
+refuse a launcher in `~/.local/bin`; run the install script again with sudo available.
 
 ## Operators
 
